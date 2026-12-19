@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ulul.ChessID</title>
+  <style>
+    :root {
+      --bg-a: #ffd6be; --bg-b: #ffb38a; --light: #e0f2fe; --dark: #7dd3fc;
+      --border: #0284c7; --sel: #fde047; --ink: #0f172a;
+      --accent: #0ea5e9; --accent-d: #0369a1; --green: #22c55e; --green-d: #15803d;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; min-height: 100dvh;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: linear-gradient(160deg, var(--bg-a), var(--bg-b));
+      color: var(--ink); display: flex; align-items: center; justify-content: center; padding: 10px;
+    }
+    .wrap { width: 100%; max-width: 430px; display: flex; flex-direction: column; gap: 8px; }
+    .top {
+      background: rgba(255,255,255,0.95); border-radius: 14px; padding: 8px 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      box-shadow: 0 6px 16px rgba(15,23,42,0.12);
+    }
+    .turn { font-size: 14px; font-weight: 800; }
+    .sub { font-size: 11px; color: #475569; font-weight: 700; }
+    .btns { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+    .mini {
+      border: 0; border-radius: 10px; padding: 7px 9px; font-size: 12px; font-weight: 800;
+      background: #e2e8f0; color: #0f172a; cursor: pointer; touch-action: manipulation;
+    }
+    .mini.on { background: #bae6fd; color: #0369a1; }
+    .mini.play { background: var(--green); color: #fff; }
+    .cap {
+      min-height: 28px; background: rgba(255,255,255,0.75); border-radius: 10px;
+      padding: 4px 8px; font-size: 20px; line-height: 1; display: flex; flex-wrap: wrap; gap: 3px;
+    }
+    .stage {
+      position: relative; width: 100%; aspect-ratio: 1 / 1; border: 4px solid var(--border);
+      border-radius: 16px; background: var(--dark); box-shadow: 0 12px 28px rgba(2,132,199,0.25);
+    }
+    .grid {
+      width: 100%; height: 100%; display: grid; grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr); border-radius: 12px; overflow: hidden;
+    }
+    .cell { display: flex; align-items: center; justify-content: center; position: relative; cursor: pointer; touch-action: manipulation; }
+    .cell.l { background: var(--light); }
+    .cell.d { background: var(--dark); }
+    .cell.sel { background: var(--sel) !important; }
+    .cell.chk { background: #fca5a5 !important; }
+    .cell.last { box-shadow: inset 0 0 0 3px rgba(250,204,21,0.9); }
+    .cell.opt::after { content: ""; width: 28%; height: 28%; border-radius: 50%; background: rgba(15,23,42,0.35); position: absolute; }
+    .cell.opt.hit::after { width: 82%; height: 82%; background: transparent; border: 4px solid rgba(239,68,68,0.8); }
+    .piece { font-size: clamp(32px, 10.8vw, 48px); line-height: 1; transform: scale(1.12) rotate(0deg); transition: transform 0.35s ease; pointer-events: none; z-index: 2; }
+    .piece.w { color: #fff; -webkit-text-stroke: 1.5px #0f172a; }
+    .piece.b { color: #1e293b; }
+    .grid.rot .piece { transform: scale(1.12) rotate(180deg); }
+    #svgArrows, #bubbles { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    #svgArrows { z-index: 4; }
+    #bubbles { z-index: 6; }
+    .bbl {
+      position: absolute; transform: translate(-50%, -100%); background: #fff; border: 2px solid #0f172a;
+      border-radius: 10px; padding: 3px 7px; font-size: 11px; font-weight: 800; white-space: nowrap;
+      box-shadow: 0 3px 0 #0f172a; animation: pop 1.4s ease forwards;
+    }
+    .bbl.atk { background: #fef08a; }
+    .bbl.pan { background: #fee2e2; color: #991b1b; }
+    @keyframes pop {
+      0% { opacity: 0; transform: translate(-50%, -65%) scale(0.6); }
+      20% { opacity: 1; transform: translate(-50%, -115%) scale(1.05); }
+      80% { opacity: 1; }
+      100% { opacity: 0; transform: translate(-50%, -135%) scale(0.9); }
+    }
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.65);
+      display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 999;
+    }
+    .card {
+      width: 100%; max-width: 350px; background: #fff; border-radius: 20px; padding: 18px;
+      display: flex; flex-direction: column; gap: 12px; box-shadow: 0 20px 45px rgba(0,0,0,0.3);
+    }
+    .card h2 { margin: 0; text-align: center; font-size: 20px; }
+    .lbl { font-size: 12px; font-weight: 800; color: #475569; margin-bottom: 4px; }
+    .diffs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .diff {
+      border: 2px solid #cbd5e1; background: #f8fafc; color: #334155;
+      border-radius: 12px; padding: 9px 4px; font-size: 12px; font-weight: 800; cursor: pointer; touch-action: manipulation;
+    }
+    .diff.active { background: var(--accent); border-color: var(--accent-d); color: #fff; }
+    .chk-row {
+      display: flex; align-items: center; justify-content: space-between; background: #f8fafc;
+      border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 9px 11px; font-size: 13px; font-weight: 700;
+    }
+    .go-btn {
+      width: 100%; border: 0; border-radius: 14px; padding: 13px; font-size: 15px; font-weight: 900;
+      color: #fff; background: var(--accent); box-shadow: 0 4px 0 var(--accent-d); cursor: pointer; touch-action: manipulation;
+    }
+    .go-btn.pvp { background: var(--green); box-shadow: 0 4px 0 var(--green-d); }
+    .meta { font-size: 11px; color: #334155; text-align: center; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <div class="turn" id="turnTxt">Giliran Putih</div>
+        <div class="sub" id="subTxt">Bot • Sedang</div>
+      </div>
+      <div class="btns">
+        <button type="button" class="mini play" data-action="bot">▶ Bot</button>
+        <button type="button" class="mini on" data-action="arrow">↗️</button>
+        <button type="button" class="mini on" data-action="chat">💬</button>
+        <button type="button" class="mini" data-action="menu">☰</button>
+      </div>
+    </div>
+
+    <div class="cap" id="capTop"></div>
+    <div class="stage">
+      <div class="grid" id="grid"></div>
+      <svg id="svgArrows" viewBox="0 0 800 800">
+        <defs>
+          <marker id="mG" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#16a34a"/></marker>
+          <marker id="mR" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#dc2626"/></marker>
+        </defs>
+      </svg>
+      <div id="bubbles"></div>
+    </div>
+    <div class="cap" id="capBot"></div>
+    <div class="meta" id="metaTxt">v12-live</div>
+  </div>
+
+  <div class="modal-bg" id="menuModal">
+    <div class="card">
+      <h2>♟️ Catur Minimalis</h2>
+      <div>
+        <div class="lbl">Pilih Tingkat Bot (Difficulty)</div>
+        <div class="diffs">
+          <button type="button" class="diff" data-diff="easy">Mudah</button>
+          <button type="button" class="diff active" data-diff="medium">Sedang</button>
+          <button type="button" class="diff" data-diff="hard">Sulit</button>
+        </div>
+      </div>
+      <label class="chk-row">
+        <span>Panah Bijak &amp; Bahaya (Bot)</span>
+        <input type="checkbox" id="chkArrow" checked />
+      </label>
+      <label class="chk-row">
+        <span>Popchat / Bubble Chat</span>
+        <input type="checkbox" id="chkChat" checked />
+      </label>
+      <button type="button" class="go-btn" data-action="bot">🤖 Lawan Bot</button>
+      <button type="button" class="go-btn pvp" data-action="pvp">👥 2 Pemain (Offline)</button>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="overModal" style="display:none!important;pointer-events:none!important;">
+    <div class="card">
+      <h2 id="overTitle">Selesai!</h2>
+      <div id="overMsg" style="text-align:center;font-weight:700;"></div>
+      <button type="button" class="go-btn" data-action="rematch">Main Lagi</button>
+      <button type="button" class="go-btn pvp" data-action="menu">Kembali ke Menu</button>
+    </div>
+  </div>
+
+  <script>
+    const ICON = { w:{K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙"}, b:{K:"♚",Q:"♛",R:"♜",B:"♝",N:"♞",P:"♟"} };
+    const VAL = { P:10, N:30, B:30, R:50, Q:90, K:900 };
+    const ATK = ["Hayo kau!", "Kena lu!", "Makan nih!", "GG ez!", "Skak dong!"];
+    const PAN = ["Ampun bang!", "Waduh!", "Lariii!", "Gawat!"];
+    const G = { board:[], turn:"w", mode:"bot", diff:"medium", arrow:true, chat:true, sel:null, opts:[], last:null, capW:[], capB:[], over:false, busy:false, timer:null };
+
+    function setModal(id, open) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.style.cssText = open
+        ? "display:flex!important;pointer-events:auto!important;"
+        : "display:none!important;pointer-events:none!important;";
+    }
+
+    function initBoard() {
+      const back = ["R","N","B","Q","K","B","N","R"];
+      const b = Array.from({length:8}, () => Array(8).fill(null));
+      for (let c=0;c<8;c++) { b[0][c]={c:"b",t:back[c]}; b[1][c]={c:"b",t:"P"}; b[6][c]={c:"w",t:"P"}; b[7][c]={c:"w",t:back[c]}; }
+      return b;
+    }
+    const clone = b => b.map(r => r.map(x => x ? {...x} : null));
+    const inside = (r,c) => r>=0 && r<8 && c>=0 && c<8;
+    const kingPos = (b, col) => { for (let r=0;r<8;r++) for (let c=0;c<8;c++) if (b[r][c]?.c===col && b[r][c]?.t==="K") return [r,c]; return null; };
+
+    function pseudo(b, r, c, atkOnly=false) {
+      const p = b[r][c]; if (!p) return [];
+      const out=[], opp=p.c==="w"?"b":"w";
+      const step=(tr,tc)=>{ if(!inside(tr,tc))return false; const t=b[tr][tc]; if(!t){out.push({fr:r,fc:c,tr,tc});return true;} if(t.c===opp)out.push({fr:r,fc:c,tr,tc}); return false; };
+      if (p.t==="P") {
+        const d=p.c==="w"?-1:1, sr=p.c==="w"?6:1;
+        if (!atkOnly && inside(r+d,c) && !b[r+d][c]) { out.push({fr:r,fc:c,tr:r+d,tc:c}); if(r===sr && !b[r+d*2][c]) out.push({fr:r,fc:c,tr:r+d*2,tc:c}); }
+        for (const dc of [-1,1]) { const tr=r+d,tc=c+dc; if(inside(tr,tc)&&(atkOnly||b[tr][tc]?.c===opp)) out.push({fr:r,fc:c,tr,tc}); }
+      } else if (p.t==="N") [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]].forEach(([dr,dc])=>step(r+dr,c+dc));
+      else if (p.t==="B"||p.t==="R"||p.t==="Q") {
+        const dirs=[]; if(p.t!=="R")dirs.push([-1,-1],[-1,1],[1,-1],[1,1]); if(p.t!=="B")dirs.push([-1,0],[1,0],[0,-1],[0,1]);
+        dirs.forEach(([dr,dc])=>{let tr=r+dr,tc=c+dc;while(step(tr,tc)){tr+=dr;tc+=dc;}});
+      } else for (let dr=-1;dr<=1;dr++) for (let dc=-1;dc<=1;dc++) if(dr||dc) step(r+dr,c+dc);
+      return out;
+    }
+    const applyM=(b,m)=>{ const nb=clone(b), pc=nb[m.fr][m.fc]; nb[m.tr][m.tc]=pc; nb[m.fr][m.fc]=null; if(pc?.t==="P"&&(m.tr===0||m.tr===7))pc.t="Q"; return nb; };
+    function inCheck(b,col){ const k=kingPos(b,col); if(!k)return false; const opp=col==="w"?"b":"w"; for(let r=0;r<8;r++)for(let c=0;c<8;c++)if(b[r][c]?.c===opp&&pseudo(b,r,c,true).some(m=>m.tr===k[0]&&m.tc===k[1]))return true; return false; }
+    function legal(b,col){ const out=[]; for(let r=0;r<8;r++)for(let c=0;c<8;c++){ if(b[r][c]?.c!==col)continue; for(const m of pseudo(b,r,c))if(!inCheck(applyM(b,m),col))out.push(m); } return out; }
+    function evalB(b){ let s=0; for(let r=0;r<8;r++)for(let c=0;c<8;c++){ const p=b[r][c]; if(!p)continue; s+=(p.c==="b"?1:-1)*(VAL[p.t]+(r>=2&&r<=5&&c>=2&&c<=5?2:0)); } return s; }
+    function botPick(b,col,depth){
+      const mvs=legal(b,col); if(!mvs.length)return null; if(depth===0)return mvs[Math.floor(Math.random()*mvs.length)];
+      const maxing=col==="b"; let best=mvs[0], bestS=maxing?-1e9:1e9;
+      const mm=(bd,d,isM,a,bt)=>{ const c=isM?"b":"w",list=legal(bd,c); if(!list.length)return inCheck(bd,c)?(isM?-9999:9999):0; if(d===0)return evalB(bd);
+        if(isM){let v=-1e9;for(const m of list){v=Math.max(v,mm(applyM(bd,m),d-1,false,a,bt));a=Math.max(a,v);if(bt<=a)break;}return v;}
+        let v=1e9;for(const m of list){v=Math.min(v,mm(applyM(bd,m),d-1,true,a,bt));bt=Math.min(bt,v);if(bt<=a)break;}return v; };
+      for(const m of [...mvs].sort(()=>Math.random()-0.5)){ const sc=depth===1?evalB(applyM(b,m))+(Math.random()*4-2):mm(applyM(b,m),depth-1,!maxing,-1e9,1e9); if((maxing&&sc>bestS)||(!maxing&&sc<bestS)){bestS=sc;best=m;} }
+      return best;
+    }
+
+    function popBubble(r,c,txt,cls){
+      if(!G.chat)return;
+      const el=document.createElement("div"); el.className="bbl "+cls; el.textContent=txt;
+      el.style.left=((c+0.5)*12.5)+"%"; el.style.top=Math.max(8,(r+0.12)*12.5)+"%";
+      document.getElementById("bubbles").appendChild(el); setTimeout(()=>el.remove(),1400);
+    }
+
+    function drawArrows(){
+      const svg=document.getElementById("svgArrows"); svg.querySelectorAll("line").forEach(n=>n.remove());
+      if(G.mode!=="bot"||!G.arrow||G.over||G.turn!=="w")return;
+      const sm=botPick(G.board,"w",1);
+      if(sm)addLine(svg,sm.fr,sm.fc,sm.tr,sm.tc,"#22c55e","mG");
+      const hits=legal(G.board,"b").filter(m=>G.board[m.tr][m.tc]);
+      if(hits.length){hits.sort((a,b)=>VAL[G.board[b.tr][b.tc].t]-VAL[G.board[a.tr][a.tc].t]);const h=hits[0];addLine(svg,h.fr,h.fc,h.tr,h.tc,"#ef4444","mR");}
+    }
+    function addLine(svg,fr,fc,tr,tc,col,mk){
+      const l=document.createElementNS("http://www.w3.org/2000/svg","line");
+      l.setAttribute("x1",(fc+0.5)*100);l.setAttribute("y1",(fr+0.5)*100);l.setAttribute("x2",(tc+0.5)*100);l.setAttribute("y2",(tr+0.5)*100);
+      l.setAttribute("stroke",col);l.setAttribute("stroke-width","12");l.setAttribute("stroke-linecap","round");l.setAttribute("stroke-opacity","0.8");l.setAttribute("marker-end",`url(#${mk})`);
+      svg.appendChild(l);
+    }
+
+    function render(){
+      const grid=document.getElementById("grid"); grid.innerHTML="";
+      grid.classList.toggle("rot",G.mode==="pvp"&&G.turn==="b");
+      const kPos=inCheck(G.board,G.turn)?kingPos(G.board,G.turn):null;
+      for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+        const cell=document.createElement("div"); cell.className="cell "+((r+c)%2===0?"l":"d");
+        if(G.sel?.r===r&&G.sel?.c===c)cell.classList.add("sel");
+        if(kPos&&kPos[0]===r&&kPos[1]===c)cell.classList.add("chk");
+        if(G.last&&((G.last.fr===r&&G.last.fc===c)||(G.last.tr===r&&G.last.tc===c)))cell.classList.add("last");
+        if(G.opts.some(m=>m.tr===r&&m.tc===c)){cell.classList.add("opt");if(G.board[r][c])cell.classList.add("hit");}
+        const pc=G.board[r][c]; if(pc){const sp=document.createElement("span");sp.className="piece "+pc.c;sp.textContent=ICON[pc.c][pc.t];cell.appendChild(sp);}
+        cell.addEventListener("click",()=>tapCell(r,c));
+        grid.appendChild(cell);
+      }
+      document.getElementById("capTop").textContent=G.capB.map(t=>ICON.w[t]).join(" ");
+      document.getElementById("capBot").textContent=G.capW.map(t=>ICON.b[t]).join(" ");
+      document.getElementById("turnTxt").textContent=G.turn==="w"?"Giliran Putih":(G.mode==="bot"?"Giliran Bot...":"Giliran Hitam");
+      const dLbl=G.diff==="easy"?"Mudah":G.diff==="medium"?"Sedang":"Sulit";
+      document.getElementById("subTxt").textContent=G.mode==="bot"?`Bot • ${dLbl}`:"2 Pemain Offline";
+      document.querySelectorAll('.mini[data-action="arrow"]').forEach(b=>{b.style.display=G.mode==="bot"?"":"none";b.classList.toggle("on",G.arrow);});
+      document.querySelectorAll('.mini[data-action="chat"]').forEach(b=>b.classList.toggle("on",G.chat));
+      document.querySelectorAll(".diff").forEach(b=>b.classList.toggle("active",b.dataset.diff===G.diff));
+      document.getElementById("chkArrow").checked=G.arrow;
+      document.getElementById("chkChat").checked=G.chat;
+      drawArrows();
+    }
+
+    function moveNow(m){
+      const target=G.board[m.tr][m.tc]; G.board=applyM(G.board,m); G.last=m; G.sel=null; G.opts=[];
+      if(target){if(target.c==="w")G.capB.push(target.t);else G.capW.push(target.t);popBubble(m.tr,m.tc,ATK[Math.floor(Math.random()*ATK.length)],"atk");}
+      G.turn=G.turn==="w"?"b":"w"; render();
+      if(!legal(G.board,G.turn).length){
+        G.over=true;
+        document.getElementById("overTitle").textContent=inCheck(G.board,G.turn)?"Skakmat!":"Seri!";
+        document.getElementById("overMsg").textContent=inCheck(G.board,G.turn)?`${G.turn==="w"?"Hitam":"Putih"} menang!`:"Tidak ada langkah.";
+        setModal("overModal",true); return;
+      }
+      if(G.mode==="bot"&&G.turn==="b"&&!G.over){
+        G.busy=true; clearTimeout(G.timer);
+        G.timer=setTimeout(()=>{const depth=G.diff==="easy"?0:G.diff==="medium"?1:2;const bm=botPick(G.board,"b",depth);G.busy=false;if(bm)moveNow(bm);},380);
+      }
+    }
+
+    function tapCell(r,c){
+      if(G.over||G.busy||(G.mode==="bot"&&G.turn==="b"))return;
+      const m=G.opts.find(x=>x.tr===r&&x.tc===c); if(m)return moveNow(m);
+      const pc=G.board[r][c];
+      if(pc?.c===G.turn){
+        G.sel={r,c}; G.opts=legal(G.board,G.turn).filter(x=>x.fr===r&&x.fc===c);
+        const hit=G.opts.find(x=>G.board[x.tr][x.tc]); if(hit)popBubble(hit.tr,hit.tc,PAN[Math.floor(Math.random()*PAN.length)],"pan");
+        render();
+      } else { G.sel=null; G.opts=[]; render(); }
+    }
+
+    function startMatch(mode){
+      clearTimeout(G.timer);
+      G.mode=mode; G.board=initBoard(); G.turn="w"; G.sel=null; G.opts=[]; G.last=null;
+      G.capW=[]; G.capB=[]; G.over=false; G.busy=false;
+      document.getElementById("bubbles").innerHTML="";
+      setModal("menuModal",false); setModal("overModal",false);
+      render();
+    }
+
+    let lastTap = 0;
+    document.addEventListener("click", (e) => {
+      const now = Date.now();
+      if (now - lastTap < 120) return;
+      lastTap = now;
+      const diffBtn = e.target.closest(".diff");
+      if (diffBtn) { G.diff = diffBtn.dataset.diff; render(); return; }
+      const actBtn = e.target.closest("[data-action]");
+      if (!actBtn) return;
+      const act = actBtn.dataset.action;
+      if (act === "bot") startMatch("bot");
+      else if (act === "pvp") startMatch("pvp");
+      else if (act === "rematch") startMatch(G.mode);
+      else if (act === "menu") { clearTimeout(G.timer); G.busy=false; setModal("overModal",false); setModal("menuModal",true); }
+      else if (act === "arrow") { G.arrow = !G.arrow; render(); }
+      else if (act === "chat") { G.chat = !G.chat; render(); }
+    });
+
+    document.getElementById("chkArrow").addEventListener("change", e => { G.arrow = e.target.checked; render(); });
+    document.getElementById("chkChat").addEventListener("change", e => { G.chat = e.target.checked; render(); });
+    window.onerror = (msg, _, line) => { document.getElementById("metaTxt").textContent = `v12-live • ERR L${line}: ${msg}`; };
+
+    G.board = initBoard();
+    render();
+  </script>
+</body>
+</html>
